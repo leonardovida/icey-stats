@@ -19,8 +19,8 @@ This service runs on the shared production VPS `ai-ybp`, next to other people's 
 
 ## Secrets
 
-- The only secret is `ICEY_STATS_INGEST_TOKEN`. It lives in the Dokploy compose env and in the `leonardovida/icey` Actions secret. `scripts/deploy.py` generates it once and keeps it. Never print, log or commit it, and never pass it as a command-line argument.
-- Release scripts read the Dokploy key from the 1Password mount `$HOME/.config/personal-apps/.env`. It is a FIFO: read it once and never print it. Tests must never read it.
+- The ingest token stays sealed on the VPS and in the existing producer. Never expose or rotate it during a release.
+- The owner-side operations checkout handles deployment authorization and transport. Tests must never access real credentials.
 
 ## Changes
 
