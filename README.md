@@ -134,20 +134,9 @@ Dependencies are pinned in `uv.lock`. The image installs from `requirements.lock
 
 ## Deploy
 
-This is the same pattern as torre-dei-beati. The image is built on the server from `git archive` of a commit pushed to `origin/main`, tagged `icey-stats:<commit>`, labelled with `org.opencontainers.image.revision`, and run by a dedicated Dokploy raw Compose stack ([deploy/compose.yml](deploy/compose.yml)). The scripts read the Dokploy API key and SSH target from the 1Password Personal Apps mount (`$HOME/.config/personal-apps/.env`, keys `VPS_ADMIN__DOKPLOY_AUTH_TOKEN` and `VPS_ADMIN__SSH_SERVER`) and never print them. They reach Dokploy through a short-lived SSH tunnel to `127.0.0.1:3000`.
+Use `uv run scripts/deploy.py deploy` in a clean checkout at the tip of main. The script runs the test suite, archives that revision and passes it to the operator's private release controller. Public pull requests never run on the private VPS. Only the public listener is routed. Startup health and revision, strict limits, the existing data volume and the ingest credential are checked during cutover. The controller stops the sole DuckDB writer before starting its replacement.
 
-1. Once: `uv run scripts/provision.py`. This creates the Dokploy project `icey-stats` with one raw Compose stack and prints its `composeId`. It refuses to run if a project or compose with that name already exists, or if `deploy/target.json` already has a `composeId`. Put the ID in `deploy/target.json`, then commit and push.
-2. Every release: `uv run scripts/deploy.py deploy`. It needs a clean tree with HEAD on `origin/main`, and it:
-   - runs the tests;
-   - checks the server has 1 GiB of free memory, 3 GiB of free disk and load below the CPU count;
-   - builds the image on the server and verifies its label;
-   - keeps the ingest token already in the compose env, or generates one on the first deploy;
-   - updates the env and compose file, deploys, and waits for the status and a healthy container (non-root, read-only, no capabilities, no published ports);
-   - polls `https://<host>/healthz` until it answers 200;
-   - sets the `ICEY_STATS_INGEST_TOKEN` Actions secret on `leonardovida/icey`, piping the token to `gh` on stdin;
-   - prunes this app's release directories and images, keeping the newest three.
-3. Roll back: `uv run scripts/deploy.py rollback <commit>` redeploys a retained image, using the compose file from that commit. A rollback across a schema migration fails safely: the older release refuses to start on a newer schema and the container never becomes healthy. Restore a backup in that case.
-4. `uv run scripts/deploy.py prune` runs the pruning step alone.
+Use `uv run scripts/deploy.py rollback <commit>` for a retained compatible image. Never roll back past an incompatible database migration. The one-time `adopt <commit>` operation changes the controller while preserving the original image.
 
 ## Backups and restore
 
@@ -156,10 +145,10 @@ Once a day, and again on every shutdown (SIGTERM), the service writes `/data/bac
 To restore:
 
 1. Run `python -m icey_stats.admin backup` in the container, so the current state is saved first.
-2. Stop the stack in Dokploy.
+2. Stop the single managed container and verify no writer is running.
 3. Copy the chosen backup over `/var/lib/docker/volumes/icey-stats-data/_data/icey-stats.duckdb` and keep the owner `10001:10001`.
 4. Remove any `icey-stats.duckdb.wal` next to it.
-5. Start the stack.
+5. Start the same managed container and check public health.
 
 ## Runtime limits
 

@@ -13,6 +13,6 @@ done
 # One SSH round trip: find exactly one container of this app, then exec the admin client in it.
 # SQL travels on stdin, so it is never quoted through two shells.
 exec ssh -o BatchMode=yes -o ConnectTimeout=15 "$server" "
-  ids=\$(docker ps --filter label=com.docker.compose.service=icey-stats --filter label=org.opencontainers.image.title=icey-stats --format '{{.ID}}')
+  ids=\$(docker ps --filter label=vps.app=icey-stats --filter label=org.opencontainers.image.title=icey-stats --format '{{.ID}}')
   [ \$(printf '%s\n' \"\$ids\" | grep -c .) -eq 1 ] || { echo 'expected exactly one running icey-stats container' >&2; exit 1; }
   exec docker exec -i \"\$ids\" python -m icey_stats.admin $*"
