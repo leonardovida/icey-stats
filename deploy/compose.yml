@@ -1,7 +1,7 @@
-# Dokploy raw Compose stack for icey-stats. scripts/deploy.py uploads this file and sets:
+# Runtime reference only. The private controller owns the active single writer.
 #   ICEY_STATS_IMAGE         immutable image built on the server (icey-stats:<commit>)
 #   ICEY_STATS_HOST          public hostname routed by Traefik
-#   ICEY_STATS_INGEST_TOKEN  bearer token for POST /v1/github (generated once, kept in Dokploy)
+#   ICEY_STATS_INGEST_TOKEN  bearer token for POST /v1/github (sealed on the host)
 name: icey-stats
 services:
   icey-stats:
@@ -61,7 +61,7 @@ services:
       traefik.http.middlewares.icey-stats-body.buffering.maxRequestBodyBytes: "1048576"
 volumes:
   data:
-    # A fixed name, independent of the Dokploy app name, so backups and restores have a stable path:
+    # A fixed name, independent of release names, so backups and restores have a stable path:
     # /var/lib/docker/volumes/icey-stats-data/_data
     name: icey-stats-data
 networks:
